@@ -83,6 +83,8 @@ model User {
   teamCodesCreated        TeamCode[]               @relation("TeamCodeCreator")
   teamMember              TeamMember?
   cardPhoto               CardPhoto?
+  editedContentItems      ContentItem[]            @relation("ContentItemEditor")
+  editedContentPages      ContentPage[]            @relation("ContentPageEditor")
 }
 
 model Session {
@@ -1286,4 +1288,60 @@ model CardPhoto {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Public-site content (F-16). Organizers edit these from /admin/content; the public pages read
+// them through a cache that every edit clears, so a change is live without a deploy. The shape of `data` for each
+// kind is defined (and validated) by apps/web/lib/site-content.ts.
+// ---------------------------------------------------------------------------
+
+enum ContentKind {
+  FAQ
+  TIMELINE
+  SPONSOR
+  TEAM
+  STAT
+}
+
+model ContentItem {
+  id          String      @id @default(cuid())
+  kind        ContentKind
+  // Display order within a kind, lowest first.
+  position    Int         @default(0)
+  data        Json
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  updatedById String?
+  updatedBy   User?       @relation("ContentItemEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([kind, position])
+}
+
+// Long-form pages (/about, /code-of-conduct, /privacy, /terms), keyed by their path.
+model ContentPage {
+  slug        String   @id
+  title       String
+  description String   @default("")
+  // Markdown.
+  body        String
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+  updatedBy   User?    @relation("ContentPageEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+// "Become a sponsor" form submissions from /sponsors.
+model SponsorInquiry {
+  id           String   @id @default(cuid())
+  name         String
+  email        String
+  organization String
+  message      String
+  // Keyed hash of the sender's IP address, only for rate limiting. Never the address itself.
+  ipHash       String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([email, createdAt])
+  @@index([ipHash, createdAt])
 }
