@@ -171,6 +171,11 @@ JSON endpoints under `/api/v1` (authenticated with the session cookie; writes re
 - `DELETE /admin/users/{id}/sessions` — revoke all sessions for a user
 - `PUT /admin/users/{id}/staff-role` — set `staffRole` (`"ORGANIZER" | "SUPER_ADMIN" | null`)
 
+### Program Issues API
+
+Public endpoint under `/api/v1`:
+- `GET /issues` — searchable, paginated list of open program issues across tracked active repositories in the active season. Supports query params: `q` (`search`/`query`), `level` (`BEGINNER` | `INTERMEDIATE` | `ADVANCED`), `language` (`lang`/`tech`), `project`, `tag`, `goodFirstIssue`, `unassignedOnly`, `sort` (`newest` | `oldest` | `points`), `page`, and `limit` (1–100). Returns `{ season, issues, pagination, facets }`.
+
 Configure your GitHub OAuth credentials in `apps/web/.env` and `apps/super-admin/.env` (see [Authentication](#github-authentication) below).
 
 #### 3. Initialize the database

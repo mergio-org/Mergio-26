@@ -363,8 +363,8 @@ export async function listProgramIssues(
   if (options.sort === "oldest") {
     orderBy = [{ githubCreatedAt: "asc" }];
   } else if (options.sort === "points") {
-    // Advanced (50 pts) -> Intermediate (25 pts) -> Beginner (10 pts)
-    orderBy = [{ level: "desc" }, { githubCreatedAt: "desc" }];
+    // Advanced (50 pts) -> Intermediate (25 pts) -> Beginner (10 pts), unlabelled last
+    orderBy = [{ level: { sort: "desc", nulls: "last" } }, { githubCreatedAt: "desc" }];
   }
 
   // Query issues and total count in parallel
