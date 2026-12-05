@@ -27,6 +27,12 @@ export default async function ProjectsLayout({
             Projects
           </Link>
           <Link
+            href="/issues"
+            className="rounded-full px-3 py-1.5 text-(color:--muted) transition-colors hover:text-(color:--text)"
+          >
+            Issues
+          </Link>
+          <Link
             href="/leaderboard"
             className="rounded-full px-2 py-1.5 sm:px-3 text-(color:--muted) transition-colors hover:text-(color:--text)"
           >

@@ -7,6 +7,7 @@ export const links = {
   // Asks people to register as a maintainer first if they haven't.
   submitProject: "/projects/new",
   projects: "/projects",
+  issues: "/issues",
   leaderboard: "/leaderboard",
   announcements: "/announcements",
   mentor: "/register?role=mentor",
