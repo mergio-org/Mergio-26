@@ -188,6 +188,11 @@ JSON endpoints under `/api/v1` (authenticated with the session cookie; writes re
 
 Emails are rendered through `@repo/email` and persisted in `EmailOutbox` alongside the triggering transaction. Next.js (`apps/web` and `apps/super-admin`) runs non-blocking post-response fast-path delivery (`deliverAfterResponse`) unless `EMAIL_FAST_PATH="false"` is set. `apps/backend` polls scheduled announcements and `EmailOutbox` every 15 seconds, recovers stale `SENDING` locks, retries transient Resend failures within `EMAIL_DAILY_LIMIT`, expires stale unsent emails after 7 days, and dispatches weekly digest emails on Mondays after 08:00 IST. Required env: `RESEND_API_KEY`, `EMAIL_FROM`, `BETTER_AUTH_URL` (or `NEXT_PUBLIC_WEB_URL`), and `BETTER_AUTH_SECRET` (plus optional `NOTIFICATION_UNSUBSCRIBE_SECRET` and `EMAIL_DAILY_LIMIT`). See [docs/api/email.md](docs/api/email.md).
 
+### Program Issues API
+
+Public endpoint under `/api/v1`:
+- `GET /issues` — searchable, paginated list of open program issues across tracked active repositories in the active season. Supports query params: `q` (`search`/`query`), `level` (`BEGINNER` | `INTERMEDIATE` | `ADVANCED`), `language` (`lang`/`tech`), `project`, `tag`, `goodFirstIssue`, `unassignedOnly`, `sort` (`newest` | `oldest` | `points`), `page`, and `limit` (1–100). Returns `{ season, issues, pagination, facets }`.
+
 Configure your GitHub OAuth credentials in `apps/web/.env` and `apps/super-admin/.env` (see [Authentication](#github-authentication) below).
 
 #### 3. Initialize the database
