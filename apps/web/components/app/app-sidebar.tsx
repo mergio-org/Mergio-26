@@ -84,6 +84,7 @@ function groupsFor(nav: AppNavData): Group[] {
     title: "Explore",
     items: [
       { href: "/projects", label: "Projects", icon: "repo", exact: true },
+      { href: "/issues", label: "Issues", icon: "issue" },
       { href: "/leaderboard", label: "Leaderboard", icon: "trophy" },
       { href: "/announcements", label: "Announcements", icon: "megaphone" },
       {

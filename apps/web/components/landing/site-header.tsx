@@ -77,6 +77,7 @@ export function SiteHeader({
             </a>
           ))}
           <a href={links.projects}>Projects</a>
+          <a href={links.issues}>Issues</a>
           <a href={links.leaderboard}>Leaderboard</a>
           <a href={links.announcements}>Announcements</a>
         </nav>
@@ -123,6 +124,9 @@ export function SiteHeader({
         ))}
         <a href={links.projects} onClick={closeMenu}>
           Projects
+        </a>
+        <a href={links.issues} onClick={closeMenu}>
+          Issues
         </a>
         <a href={links.leaderboard} onClick={closeMenu}>
           Leaderboard
