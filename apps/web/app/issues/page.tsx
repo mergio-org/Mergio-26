@@ -6,7 +6,7 @@ import {
   buildIssueSearchQuery,
   listProgramIssues,
   parseIssueSearchParams,
-} from "@/lib/issues";
+} from "@/lib/issues-server";
 
 export const metadata: Metadata = {
   title: "Open Issues — Mergio",

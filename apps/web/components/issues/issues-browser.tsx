@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useTransition } from "react";
 import { Icon } from "@/components/landing/icon";
 import { formatDate, plural } from "@/lib/format";
+import { safeExternalIssueUrl } from "@/lib/issues";
 import {
   buildIssueSearchQuery,
   type IssueQueryOptions,
@@ -225,7 +226,9 @@ export function IssuesBrowser({
       {/* Results list */}
       {issues.length > 0 ? (
         <ul className="mt-5 grid list-none gap-4 p-0 lg:grid-cols-2">
-          {issues.map((issue) => (
+          {issues.map((issue) => {
+            const safeUrl = safeExternalIssueUrl(issue.url) ?? "#";
+            return (
             <li key={issue.id}>
               <article className="panel flex h-full flex-col gap-3.5 p-6 transition-colors hover:border-(color:--panel-border-strong)">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -266,7 +269,7 @@ export function IssuesBrowser({
 
                 <h2 className="m-0 text-base leading-snug font-semibold">
                   <a
-                    href={issue.url}
+                    href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="break-words text-(color:--text) hover:text-(color:--ice)"
@@ -305,7 +308,7 @@ export function IssuesBrowser({
                   </span>
 
                   <a
-                    href={issue.url}
+                    href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-ghost btn-sm"
@@ -316,7 +319,8 @@ export function IssuesBrowser({
                 </div>
               </article>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : (
         <div className="panel mt-5 p-10 text-center">
