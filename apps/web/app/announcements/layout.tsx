@@ -24,6 +24,9 @@ export default async function AnnouncementsLayout({
           <Link href="/projects" className={link}>
             Projects
           </Link>
+          <Link href="/issues" className={link}>
+            Issues
+          </Link>
           <Link href="/leaderboard" className={link}>
             Leaderboard
           </Link>

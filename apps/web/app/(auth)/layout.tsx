@@ -21,6 +21,9 @@ export default function AuthLayout({
           <Link href="/projects" className={link}>
             Projects
           </Link>
+          <Link href="/issues" className={link}>
+            Issues
+          </Link>
           <Link href="/leaderboard" className={link}>
             Leaderboard
           </Link>
