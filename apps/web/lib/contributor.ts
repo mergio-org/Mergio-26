@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma, type Prisma, type PrLevel, type PrScoreStatus } from "@repo/db";
+import { prisma, type Prisma, type PrLevel } from "@repo/db";
 import {
   BADGES,
   LEVEL_NAMES,
@@ -13,6 +13,7 @@ import {
 import { badgeStatsOf, standingOf } from "@repo/scoring/server";
 import { activeProgramRepoWhere, presentProgramIssue, PROGRAM_ISSUE_SELECT } from "./issues";
 import { activeSeason } from "./projects-server";
+import { LEVEL_FILTERS, PR_FILTERS, type LevelFilter, type PrFilter } from "./pr-filters";
 
 // The contributor dashboard's data (F-10): stats, PRs, the points ledger and recommendations.
 // Shared by the dashboard pages and the /api/v1/me endpoints so both always agree.
@@ -100,27 +101,14 @@ export type ContributorStats = Awaited<ReturnType<typeof contributorStats>>;
 // ---------------------------------------------------------------------------
 
 /** The dashboard's four PR states (F-10), plus the in-between ones. */
-export const PR_FILTERS = {
-  open: { label: "Open", statuses: ["OPEN"] },
-  scored: { label: "Scored", statuses: ["SCORED"] },
-  awaiting: { label: "Awaiting label", statuses: ["AWAITING_LABEL"] },
-  "not-eligible": { label: "Not eligible", statuses: ["NOT_ELIGIBLE"] },
-  invalidated: { label: "Invalidated", statuses: ["INVALIDATED"] },
-  closed: { label: "Closed", statuses: ["CLOSED"] },
-} as const satisfies Record<string, { label: string; statuses: PrScoreStatus[] }>;
-export type PrFilter = keyof typeof PR_FILTERS;
-
-export const LEVEL_FILTERS = {
-  beginner: "BEGINNER",
-  intermediate: "INTERMEDIATE",
-  advanced: "ADVANCED",
-} as const satisfies Record<string, PrLevel>;
-export type LevelFilter = keyof typeof LEVEL_FILTERS;
-
-export const parsePrFilter = (value: string | null | undefined) =>
-  value && value in PR_FILTERS ? (value as PrFilter) : null;
-export const parseLevelFilter = (value: string | null | undefined) =>
-  value && value in LEVEL_FILTERS ? (value as LevelFilter) : null;
+export {
+  LEVEL_FILTERS,
+  PR_FILTERS,
+  parseLevelFilter,
+  parsePrFilter,
+  type LevelFilter,
+  type PrFilter,
+} from "./pr-filters";
 
 const prInclude = {
   repo: {
