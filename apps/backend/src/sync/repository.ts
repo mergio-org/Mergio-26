@@ -109,16 +109,30 @@ export async function syncInstallation(
       where: { OR: [{ installationId }, { githubRepoId: { in: githubRepoIds } }] },
       data: { trackingStatus: "SUSPENDED" },
     });
+    await prisma.webhookInstallation.updateMany({
+      where: { githubId: installationId.toString() },
+      data: { isActive: false },
+    });
     return;
   }
 
   // created, unsuspend, new_permissions_accepted, added: list what the installation covers.
   const token = await installationToken(installationId);
-  const repos = await restList<{ id: number }>(
+  const repos = await restList<{ id: number; full_name?: string }>(
     "/installation/repositories?per_page=100",
     token,
-    { maxPages: 20, pick: (body) => (body as { repositories: { id: number }[] }).repositories },
+    {
+      maxPages: 20,
+      pick: (body) => (body as { repositories: { id: number; full_name?: string }[] }).repositories,
+    },
   );
+  const repoFullNames = [
+    ...new Set(repos.map((repo) => repo.full_name?.trim()).filter((name): name is string => Boolean(name))),
+  ].sort((a, b) => a.localeCompare(b));
+  await prisma.webhookInstallation.updateMany({
+    where: { githubId: installationId.toString() },
+    data: { isActive: true, repoFullNames },
+  });
   const ids = repos.map((repo) => BigInt(repo.id));
   if (ids.length === 0) return;
   await prisma.projectRepo.updateMany({
