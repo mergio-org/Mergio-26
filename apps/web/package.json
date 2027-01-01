@@ -16,7 +16,6 @@
     "@repo/db": "workspace:*",
     "@repo/email": "workspace:*",
     "@repo/scoring": "workspace:*",
-    "@repo/ui": "workspace:*",
     "better-auth": "1.7.18",
     "geist": "1.7.2",
     "next": "16.3.8",
