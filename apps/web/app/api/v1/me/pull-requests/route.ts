@@ -2,11 +2,13 @@ import type { NextRequest } from "next/server";
 import { apiError, apiUser, json, unauthorized } from "@/lib/api";
 import {
   LEVEL_FILTERS,
+  PAGE_SIZE,
   PR_FILTERS,
   contributorPullRequests,
   parseLevelFilter,
   parsePrFilter,
 } from "@/lib/contributor";
+import { MAX_PAGE, parsePage } from "@/lib/leaderboard";
 import { activeSeason } from "@/lib/projects-server";
 
 /**
@@ -28,11 +30,11 @@ export async function GET(request: NextRequest) {
   if (rawLevel && !level) {
     return apiError(400, `level must be one of: ${Object.keys(LEVEL_FILTERS).join(", ")}`);
   }
-  const page = Number(params.get("page") ?? 1);
-  if (!Number.isInteger(page) || page < 1) return apiError(400, "page must be a positive integer");
+  const page = parsePage(params.get("page"));
+  if (page === null) return apiError(400, `page must be a whole number from 1 to ${MAX_PAGE}`);
 
   const season = await activeSeason();
-  if (!season) return json({ season: null, pullRequests: [], page: 1, pageSize: 25, total: 0, pages: 1 });
+  if (!season) return json({ season: null, pullRequests: [], page: 1, pageSize: PAGE_SIZE, total: 0, pages: 1 });
   const result = await contributorPullRequests(user.id, season, {
     status,
     level,
