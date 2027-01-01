@@ -21,6 +21,20 @@ function toIstDay(val?: Date | string | null): string {
   return new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
+const DEFAULT_SEASON_CONFIG = JSON.stringify(
+  {
+    points: {
+      levels: {
+        BEGINNER: 10,
+        INTERMEDIATE: 25,
+        ADVANCED: 45,
+      },
+    },
+  },
+  null,
+  2,
+);
+
 export function SeasonForm({ action, defaultValues }: SeasonFormProps) {
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -30,7 +44,7 @@ export function SeasonForm({ action, defaultValues }: SeasonFormProps) {
   const defaultConfigStr =
     defaultValues?.scoringRules !== undefined && defaultValues?.scoringRules !== null
       ? JSON.stringify(defaultValues.scoringRules, null, 2)
-      : "{\n  \"levels\": {\n    \"BEGINNER\": 10,\n    \"INTERMEDIATE\": 25,\n    \"ADVANCED\": 50\n  }\n}";
+      : DEFAULT_SEASON_CONFIG;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -123,7 +137,7 @@ export function SeasonForm({ action, defaultValues }: SeasonFormProps) {
         </label>
         <textarea
           name="config"
-          rows={6}
+          rows={9}
           defaultValue={defaultConfigStr}
           className="mt-1.5 w-full rounded-xl p-3 font-mono text-xs focus:outline-none"
           style={{

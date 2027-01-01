@@ -34,6 +34,30 @@ const SeasonSchema = z.object({
   config: z.string().optional(),
 });
 
+function parseScoringRulesConfig(
+  config: string | undefined,
+): { ok: true; value: Prisma.InputJsonValue | null } | { ok: false; error: string } {
+  if (!config || config.trim().length === 0) {
+    return { ok: true, value: null };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(config);
+  } catch {
+    return { ok: false, error: "Invalid JSON" };
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, error: "Scoring rules must be a JSON object." };
+  }
+  if ("levels" in parsed && !("points" in parsed)) {
+    return {
+      ok: false,
+      error: 'Level overrides must be nested under "points.levels", not top-level "levels".',
+    };
+  }
+  return { ok: true, value: parsed as Prisma.InputJsonValue };
+}
+
 export async function createSeason(formData: FormData) {
   const admin = await requireAdmin();
   const parsed = SeasonSchema.safeParse({
@@ -57,14 +81,11 @@ export async function createSeason(formData: FormData) {
     return { error: { name: ["A season with this name or slug already exists."] } };
   }
 
-  let parsedRules: object = {};
-  if (config && config.trim().length > 0) {
-    try {
-      parsedRules = JSON.parse(config);
-    } catch {
-      return { error: { config: ["Invalid JSON"] } };
-    }
+  const rulesConfig = parseScoringRulesConfig(config);
+  if (!rulesConfig.ok) {
+    return { error: { config: [rulesConfig.error] } };
   }
+  const parsedRules = rulesConfig.value ?? {};
 
   const codingStartsAt = istDayStart(startsAt);
   const codingEndsAt = new Date(istDayStart(addDays(endsAt, 1)).getTime() - 1);
@@ -122,14 +143,11 @@ export async function updateSeason(seasonId: string, formData: FormData) {
 
   const before = await prisma.season.findUniqueOrThrow({ where: { id: seasonId } });
 
-  let parsedRules: object | null = null;
-  if (parsed.data.config && parsed.data.config.trim().length > 0) {
-    try {
-      parsedRules = JSON.parse(parsed.data.config);
-    } catch {
-      return { error: { config: ["Invalid JSON"] } };
-    }
+  const rulesConfig = parseScoringRulesConfig(parsed.data.config);
+  if (!rulesConfig.ok) {
+    return { error: { config: [rulesConfig.error] } };
   }
+  const parsedRules = rulesConfig.value;
 
   const isActive = parsed.data.isActive ?? false;
   const codingStartsAt = istDayStart(parsed.data.startsAt);
