@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { prisma } from "@repo/db";
 import { getSession } from "@/lib/dal";
 import { searchColleges } from "@/lib/colleges";
 
@@ -8,7 +9,15 @@ import { searchColleges } from "@/lib/colleges";
  */
 export async function GET(request: NextRequest) {
   const session = await getSession();
-  if (!(session?.user as { isAdmin?: boolean } | undefined)?.isAdmin) {
+  const user = session?.user as { id?: string; isAdmin?: boolean } | undefined;
+  if (!user?.id || !user.isAdmin) {
+    return Response.json({ error: "Not found." }, { status: 404 });
+  }
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { bannedAt: true },
+  });
+  if (dbUser?.bannedAt) {
     return Response.json({ error: "Not found." }, { status: 404 });
   }
   const params = request.nextUrl.searchParams;

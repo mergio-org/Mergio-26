@@ -2,11 +2,15 @@ import "server-only";
 import { prisma } from "@repo/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 // Set in production (".mergio.in") so the session cookie set by apps/web is
 // readable here on admin.mergio.in.
 const cookieDomain = process.env.AUTH_COOKIE_DOMAIN || undefined;
+
+/** Error code used when a banned user attempts to start a session (matches apps/web/lib/auth.ts). */
+export const BANNED_ERROR = "account_banned";
 
 // The super-admin app shares the same Better Auth instance as apps/web so
 // that the same session cookie is accepted. It does NOT expose a sign-in
@@ -36,6 +40,26 @@ export const auth = betterAuth({
     additionalFields: {
       githubLogin: { type: "string", required: false, input: false },
       isAdmin: { type: "boolean", required: false, defaultValue: false, input: false },
+    },
+  },
+
+  databaseHooks: {
+    session: {
+      create: {
+        // Banned people can't start a session. Matches apps/web/lib/auth.ts.
+        before: async (session) => {
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { bannedAt: true },
+          });
+          if (user?.bannedAt) {
+            throw new APIError("FORBIDDEN", {
+              code: BANNED_ERROR,
+              message: "This account is suspended.",
+            });
+          }
+        },
+      },
     },
   },
 
