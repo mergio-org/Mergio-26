@@ -213,7 +213,7 @@ ${SIGN_OFF}`,
 
 You're registered as a **contributor** for Mergio. Pick a project, solve issues and open pull requests: every merged PR on an approved project counts on the leaderboard.
 
-- Browse the projects: {{siteUrl}}/projects
+- Browse the projects: [{{siteUrl}}/projects]({{siteUrl}}/projects)
 - Follow your points and PRs on your dashboard
 
 [[Open your dashboard|{{dashboardUrl}}]]

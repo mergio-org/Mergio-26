@@ -108,6 +108,16 @@ describe("templates", () => {
     });
   }
 
+  it("welcome.contributor links both href and text to /projects", () => {
+    const welcome = TEMPLATES.find((t) => t.key === "welcome.contributor")!;
+    const out = renderTemplate(welcome, sampleVars(welcome));
+    assert.match(
+      out.html,
+      /<a href="https:\/\/mergio\.in\/projects"[^>]*>https:\/\/mergio\.in\/projects<\/a>/,
+    );
+    assert.match(out.text, /Browse the projects: https:\/\/mergio\.in\/projects/);
+  });
+
   it("project.approved shows the install button only when there's an install link", () => {
     const approved = TEMPLATES.find((t) => t.key === "project.approved")!;
     const vars = sampleVars(approved);
