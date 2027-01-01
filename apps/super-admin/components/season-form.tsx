@@ -46,6 +46,19 @@ export function SeasonForm({ action, defaultValues }: SeasonFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="panel max-w-xl space-y-5 p-6">
+      {errors.form && (
+        <p
+          role="alert"
+          className="rounded-xl px-3.5 py-2.5 text-xs font-medium"
+          style={{
+            backgroundColor: "rgba(229, 72, 77, 0.12)",
+            color: "var(--red)",
+            border: "1px solid rgba(229, 72, 77, 0.3)",
+          }}
+        >
+          {errors.form.join(", ")}
+        </p>
+      )}
       <div>
         <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--dim)" }}>
           Season Name
