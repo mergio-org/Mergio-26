@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma, Prisma } from "@repo/db";
+import { enqueueJobs } from "@repo/scoring/server";
 import { requireAdmin } from "@/lib/dal";
 import { writeAuditLog } from "@/lib/audit";
 import { z } from "zod";
@@ -46,6 +47,10 @@ export async function createSeason(formData: FormData) {
   if (!parsed.success) return { error: parsed.error.flatten().fieldErrors };
 
   const { name, startsAt, endsAt, isActive, config } = parsed.data;
+
+  if (endsAt < startsAt) {
+    return { error: { endsAt: ["End date must be on or after the start date."] } };
+  }
 
   const slug = toSlug(name);
   if (!slug) {
@@ -119,8 +124,14 @@ export async function updateSeason(seasonId: string, formData: FormData) {
     config: formData.get("config") as string,
   });
   if (!parsed.success) return { error: parsed.error.flatten().fieldErrors };
+  if (parsed.data.endsAt < parsed.data.startsAt) {
+    return { error: { endsAt: ["End date must be on or after the start date."] } };
+  }
 
   const before = await prisma.season.findUniqueOrThrow({ where: { id: seasonId } });
+  if (before.finalizedAt) {
+    return { error: { form: ["A finalized season cannot be edited."] } };
+  }
 
   let parsedRules: object | null = null;
   if (parsed.data.config && parsed.data.config.trim().length > 0) {
@@ -135,9 +146,15 @@ export async function updateSeason(seasonId: string, formData: FormData) {
   const codingStartsAt = istDayStart(parsed.data.startsAt);
   const codingEndsAt = new Date(istDayStart(addDays(parsed.data.endsAt, 1)).getTime() - 1);
 
+  const windowChanged =
+    before.codingStartsAt?.getTime() !== codingStartsAt.getTime() ||
+    before.codingEndsAt?.getTime() !== codingEndsAt.getTime();
+  const rulesChanged = JSON.stringify(before.scoringRules) !== JSON.stringify(parsedRules);
+
   let after;
+  let queuedRescores: number;
   try {
-    after = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       if (isActive) {
         await tx.season.updateMany({
           where: { isActive: true, id: { not: seasonId } },
@@ -145,8 +162,8 @@ export async function updateSeason(seasonId: string, formData: FormData) {
         });
       }
 
-      return tx.season.update({
-        where: { id: seasonId },
+      const updated = await tx.season.update({
+        where: { id: seasonId, finalizedAt: null },
         data: {
           name: parsed.data.name,
           codingStartsAt,
@@ -155,10 +172,45 @@ export async function updateSeason(seasonId: string, formData: FormData) {
           scoringRules: parsedRules ?? Prisma.DbNull,
         },
       });
+
+      // USER_RESCORE runs against the active season only, so enqueue when active and the window,
+      // rules, or active flag changed.
+      let count = 0;
+      if (updated.isActive && (windowChanged || rulesChanged || !before.isActive)) {
+        const [authors, mentors] = await Promise.all([
+          tx.pullRequest.findMany({
+            where: { seasonId, authorId: { not: null } },
+            select: { authorId: true },
+            distinct: ["authorId"],
+          }),
+          tx.projectMentor.findMany({
+            where: { project: { seasonId }, userId: { not: null } },
+            select: { userId: true },
+            distinct: ["userId"],
+          }),
+        ]);
+        const userIds = new Set<string>();
+        for (const row of authors) if (row.authorId) userIds.add(row.authorId);
+        for (const row of mentors) if (row.userId) userIds.add(row.userId);
+        count = userIds.size;
+        if (count > 0) {
+          await enqueueJobs(
+            [...userIds].map((userId) => ({ kind: "USER_RESCORE" as const, payload: { userId } })),
+            { client: tx },
+          );
+        }
+      }
+
+      return { updated, count };
     });
+    after = result.updated;
+    queuedRescores = result.count;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return { error: { name: ["A season with this name or slug already exists."] } };
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return { error: { form: ["A finalized season cannot be edited."] } };
     }
     throw error;
   }
@@ -187,7 +239,13 @@ export async function updateSeason(seasonId: string, formData: FormData) {
     entity: "Season",
     entityId: seasonId,
     before: { name: before.name, codingStartsAt: before.codingStartsAt, codingEndsAt: before.codingEndsAt, isActive: before.isActive },
-    after: { name: after.name, codingStartsAt: after.codingStartsAt, codingEndsAt: after.codingEndsAt, isActive: after.isActive },
+    after: {
+      name: after.name,
+      codingStartsAt: after.codingStartsAt,
+      codingEndsAt: after.codingEndsAt,
+      isActive: after.isActive,
+      ...(queuedRescores > 0 ? { queuedRescores } : {}),
+    },
   });
 
   revalidatePath("/seasons");
