@@ -1,4 +1,3 @@
-
 # Contributing to Mergio
 
 Thank you for your interest in contributing to Mergio! We welcome developers who want to learn, collaborate, and help build production-grade open-source software.
@@ -7,7 +6,7 @@ Mergio is a nationwide open-source initiative presented by Google Developer Grou
 
 ## 1. Getting Started
 
-Before contributing, please read the [README](README.md) to understand the project and its setup instructions.
+Before contributing, familiarize yourself with the project structure and technologies used in Mergio.
 
 ### Prerequisites
 
@@ -16,10 +15,13 @@ Make sure you have the following installed:
 - Git
 - Node.js 24 or higher
 - pnpm 12.6.0
+- Docker Desktop (with Docker Compose)
 
 ### Setting Up the Project
 
-Fork the repository and clone your fork:
+**1. Fork and clone the repository**
+
+Fork the repository on GitHub, then clone your fork:
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/Mergio-26.git
@@ -32,15 +34,55 @@ Add the original repository as upstream:
 git remote add upstream https://github.com/mergio-org/Mergio-26.git
 ```
 
-Install dependencies and start the project:
+**2. Configure environment variables**
+
+Copy the example environment files to create local environment files:
+
+```bash
+cp apps/backend/.env.example apps/backend/.env
+cp apps/web/.env.example apps/web/.env
+cp apps/super-admin/.env.example apps/super-admin/.env
+cp packages/db/.env.example packages/db/.env
+```
+
+Set `BETTER_AUTH_SECRET` in both `apps/web/.env` and `apps/super-admin/.env` to the same randomly generated value. You can generate one using Node.js:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Keep your local `.env` files private and never commit them.
+
+**3. Install dependencies**
 
 ```bash
 pnpm install
+```
+
+**4. Start local services**
+
+Mergio uses PostgreSQL and Redis for local development. Start them using Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+**5. Generate the database client and run migrations**
+
+```bash
 pnpm db:generate
+pnpm db:migrate
+```
+
+**6. Start the development servers**
+
+```bash
 pnpm dev
 ```
 
-For additional setup information, refer to the [README](README.md).
+The development servers run through Turborepo. The web app, super-admin app, and backend use their configured development ports.
+
+For additional help, check the relevant project documentation and ask questions in the project's community channels.
 
 ## 2. Branch Naming Convention
 
