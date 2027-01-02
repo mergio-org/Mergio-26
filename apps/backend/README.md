@@ -50,7 +50,37 @@ before the script can do its work.
 | `pnpm --filter backend colleges:seed-api [--dry-run] [--limit=500]` | Seeds curated AICTE colleges from the public institutions API, then matches profiles. Safe to re-run. | PostgreSQL, network, worker |
 | `pnpm --filter backend leaderboard:seed [--users 20000] [--yes]` | Makes a development-only `loadtest` season the active one, with 300 colleges and 20,000 users. `--drop` removes it and reactivates the previous season. | PostgreSQL, `NODE_ENV` not `production` |
 | `pnpm --filter backend leaderboard:verify [--rebuild]` | Compares every live Redis board with a fresh SQL computation, rank by rank. Exits 1 on a mismatch. `--rebuild` rebuilds each board first. | PostgreSQL, Redis, active season |
-| `pnpm --filter backend leaderboard:load [--base URL] [--requests 2000] [--concurrency 20]` | Load-tests the leaderboard API (overall, weekly, search, filters, colleges) and reports latency. | seeded season, API running |
+| `pnpm --filter backend leaderboard:load [--base URL] [--requests 2000] [--concurrency 20]` | Load-tests the leaderboard API (overall, weekly, search, filters, colleges) and reports latency. | seeded season, web app running |
+
+### Examples
+
+```bash
+# Save every registration to a CSV file
+pnpm --filter backend export:registrations > registrations.csv
+
+# Show the season window, then change it
+pnpm --filter backend season:window
+pnpm --filter backend season:window 2026-12-01 2026-12-31
+
+# Resync every tracked repo, or only one
+pnpm --filter backend resync
+pnpm --filter backend resync owner/name
+
+# Preview a college import before writing anything
+pnpm --filter backend colleges:import colleges.csv --dry-run
+pnpm --filter backend colleges:seed-api --dry-run
+
+# Rebuild the leaderboards, then verify them
+pnpm --filter backend leaderboard:verify --rebuild
+
+# Seed load-test data, run the load test, then remove the data
+pnpm --filter backend leaderboard:seed --users 20000
+pnpm --filter backend leaderboard:load --requests 2000 --concurrency 20
+pnpm --filter backend leaderboard:seed --drop
+```
+
+Scripts that change season or college data write to the database in `DATABASE_URL`, so check it
+first and use `--dry-run` where it is available. Never commit `.env` files.
 
 ## Test and lint
 
