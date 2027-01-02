@@ -4,12 +4,14 @@ import {
   BADGES,
   DEFAULT_RULES,
   REASON_CODES,
+  addDays,
   allocateDaily,
   evaluatePullRequest,
   istDay,
   istDayStart,
   istHour,
   istWeekKey,
+  istWeekStart,
   longestWeekStreak,
   mentorAwards,
   planMentorPoints,
@@ -399,6 +401,34 @@ describe("time", () => {
     assert.equal(istWeekKey(merged), "2026-12-07"); // the Monday
     assert.equal(istWeekKey(new Date("2026-12-06T18:30:00Z")), "2026-12-07"); // Mon 00:00 IST
     assert.equal(istWeekKey(new Date("2026-12-06T18:29:59Z")), "2026-11-30"); // Sun 23:59 IST
+  });
+
+  test("addDays handles month, year, leap-day, and negative offsets", () => {
+    assert.equal(addDays("2026-12-10", 0), "2026-12-10");
+    assert.equal(addDays("2026-11-30", 1), "2026-12-01");
+    assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+    assert.equal(addDays("2028-02-28", 1), "2028-02-29");
+    assert.equal(addDays("2028-02-29", 1), "2028-03-01");
+    assert.equal(addDays("2027-02-28", 1), "2027-03-01");
+    assert.equal(addDays("2026-12-01", -1), "2026-11-30");
+    assert.equal(addDays("2027-01-01", -1), "2026-12-31");
+    assert.equal(addDays("2028-03-01", -1), "2028-02-29");
+  });
+
+  test("istWeekStart returns Monday 00:00 IST (Sunday 18:30 UTC)", () => {
+    assert.equal(istWeekStart(merged).toISOString(), "2026-12-06T18:30:00.000Z");
+    assert.equal(
+      istWeekStart(new Date("2026-12-06T18:30:00Z")).toISOString(),
+      "2026-12-06T18:30:00.000Z",
+    );
+    assert.equal(
+      istWeekStart(new Date("2026-12-06T18:29:59Z")).toISOString(),
+      "2026-11-29T18:30:00.000Z",
+    );
+    assert.equal(
+      istWeekStart(new Date("2027-01-01T00:00:00Z")).toISOString(),
+      "2026-12-27T18:30:00.000Z",
+    );
   });
 });
 
