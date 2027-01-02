@@ -17,10 +17,10 @@ Protected by `requireAdmin()` in [`apps/super-admin/lib/dal.ts`](../../apps/supe
 
 ### Parameters
 
-| Location | Name       | Required | Description                                                                                                                                                             |
-| -------- | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Path     | `type`     | Yes      | Export dataset: `contributors`, `prs`, `leaderboard`, or `certificates`.                                                                                                |
-| Query    | `seasonId` | No       | Filters `ScoreEvent` rows to a single season for `prs`, `leaderboard`, and `certificates`. When omitted or empty, all seasons are included. Ignored for `contributors`. |
+| Location | Name       | Required                                      | Description                                                                                                                                     |
+| -------- | ---------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Path     | `type`     | Yes                                           | Export dataset: `contributors`, `prs`, `leaderboard`, or `certificates`.                                                                        |
+| Query    | `seasonId` | Required for `leaderboard` and `certificates` | Filters `ScoreEvent` rows / leaderboard snapshot to a single season. Optional for `prs` (all seasons when omitted). Ignored for `contributors`. |
 
 > **Format:** Only CSV is supported. There is no `format` query parameter and no JSON response mode.
 
@@ -87,25 +87,25 @@ All `ScoreEvent` rows (optionally filtered by `seasonId`), ordered by `createdAt
 
 ### `GET /api/export/leaderboard`
 
-Aggregated `ScoreEvent` totals grouped by `userId` (optionally filtered by `seasonId`), ordered by total points descending. Only users with at least one matching `ScoreEvent` appear.
+Official `overall` leaderboard for the requested `seasonId`, read in pages via `readBoard` from `@repo/scoring/server`. Uses the season's freeze/final snapshot when frozen or finalized, or the live leaderboard (counting only `effectiveAt <= now` events and excluding banned users) otherwise. Ranks match `/leaderboard`.
 
 - **Filename:** `leaderboard-YYYY-MM-DD.csv`
 
-| Column               | Source                                               |
-| -------------------- | ---------------------------------------------------- |
-| `Rank`               | 1-based position ordered by `Total Score` descending |
-| `User ID`            | `ScoreEvent.userId`                                  |
-| `Name`               | `User.name`                                          |
-| `Email`              | `User.email`                                         |
-| `GitHub Login`       | `User.githubLogin`                                   |
-| `College`            | `UserProfile.college`                                |
-| `Graduation Year`    | `UserProfile.graduationYear`                         |
-| `Total Score`        | Sum of `ScoreEvent.points` (defaults to `0`)         |
-| `Score Events Count` | Count of `ScoreEvent` rows (defaults to `0`)         |
+| Column               | Source                                                      |
+| -------------------- | ----------------------------------------------------------- |
+| `Rank`               | Official rank from `readBoard` (matching `/leaderboard`)    |
+| `User ID`            | `ScoreEvent.userId`                                         |
+| `Name`               | `User.name`                                                 |
+| `Email`              | `User.email`                                                |
+| `GitHub Login`       | `User.githubLogin`                                          |
+| `College`            | `UserProfile.college`                                       |
+| `Graduation Year`    | `UserProfile.graduationYear`                                |
+| `Total Score`        | Official points from `readBoard`                            |
+| `Score Events Count` | Count of effective (`effectiveAt <= now`) `ScoreEvent` rows |
 
 ### `GET /api/export/certificates`
 
-All `Registration` records with `status = "APPROVED"`, ordered by `createdAt` ascending. When `seasonId` is provided, only that season's `ScoreEvent` rows are summed for `Total Score` and eligibility.
+All `Registration` records with `status = "APPROVED"`, ordered by `createdAt` ascending, for the requested `seasonId`. When the season is finalized, `Total Score` and eligibility are read from the final `overall` snapshot (`finalSnapshotId`); otherwise `ScoreEvent` rows with `effectiveAt <= now` are summed.
 
 - **Filename:** `certificates-YYYY-MM-DD.csv`
 
@@ -118,15 +118,17 @@ All `Registration` records with `status = "APPROVED"`, ordered by `createdAt` as
 | `Role`            | `Registration.role`                                                                                    |
 | `College`         | `UserProfile.college`                                                                                  |
 | `Graduation Year` | `UserProfile.graduationYear`                                                                           |
-| `Total Score`     | Sum of the user's `ScoreEvent.points` (scoped by `seasonId` if set)                                    |
+| `Total Score`     | Final snapshot points (when finalized) or sum of `ScoreEvent.points` (`effectiveAt <= now`)            |
 | `Is Eligible`     | `"YES"` if `!User.bannedAt` and either `Role !== "CONTRIBUTOR"` or `Total Score > 0`; otherwise `"NO"` |
 
 ---
 
 ## Error & Auth Responses
 
-| Status | Body / Location                   | When                                                                      |
-| ------ | --------------------------------- | ------------------------------------------------------------------------- |
-| `400`  | Plain text: `Invalid export type` | `type` is not `contributors`, `prs`, `leaderboard`, or `certificates`.    |
-| `307`  | Redirect to `/login`              | No active Better Auth session (`requireAdmin()`).                         |
-| `307`  | Redirect to `/unauthorized`       | Signed-in user is banned or is not an admin/organizer (`requireAdmin()`). |
+| Status | Body / Location                    | When                                                                        |
+| ------ | ---------------------------------- | --------------------------------------------------------------------------- |
+| `400`  | Plain text: `Invalid export type`  | `type` is not `contributors`, `prs`, `leaderboard`, or `certificates`.      |
+| `400`  | Plain text: `seasonId is required` | `seasonId` is missing for `leaderboard` or `certificates`.                  |
+| `404`  | Plain text: `Season not found`     | `seasonId` does not match any `Season` for `leaderboard` or `certificates`. |
+| `307`  | Redirect to `/login`               | No active Better Auth session (`requireAdmin()`).                           |
+| `307`  | Redirect to `/unauthorized`        | Signed-in user is banned or is not an admin/organizer (`requireAdmin()`).   |

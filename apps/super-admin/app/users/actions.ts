@@ -2,9 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@repo/db";
+import { enqueueJobs } from "@repo/scoring/server";
 import { requireAdmin } from "@/lib/dal";
 import { writeAuditLog } from "@/lib/audit";
+import { activeSeason } from "@/lib/season";
 import { z } from "zod";
+
+async function refreshLeaderboardStanding(userId: string) {
+  const season = await activeSeason();
+  if (!season) return;
+  await enqueueJobs([
+    { kind: "LEADERBOARD_REFRESH", payload: { seasonId: season.id, kind: "user", id: userId } },
+    { kind: "LEADERBOARD_REFRESH", payload: { seasonId: season.id, kind: "mentor", id: userId } },
+  ]);
+}
 
 // ----- Ban / Unban -----
 
@@ -72,6 +83,8 @@ export async function banUser(formData: FormData) {
     reason,
   });
 
+  await refreshLeaderboardStanding(userId);
+
   revalidatePath(`/users/${userId}`);
   revalidatePath("/users");
 }
@@ -107,6 +120,8 @@ export async function unbanUser(userId: string) {
     before: { bannedAt: before.bannedAt, banReason: before.banReason },
     after: { bannedAt: null, banReason: null },
   });
+
+  await refreshLeaderboardStanding(userId);
 
   revalidatePath(`/users/${userId}`);
   revalidatePath("/users");

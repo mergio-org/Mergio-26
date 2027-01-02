@@ -1,6 +1,17 @@
 import "server-only";
 import { prisma } from "@repo/db";
+import { enqueueJobs } from "@repo/scoring/server";
+import { activeSeason } from "./projects-server";
 import { isOrganizer, isSuperAdmin, type StaffRoleName } from "./roles";
+
+async function refreshLeaderboardStanding(userId: string) {
+  const season = await activeSeason();
+  if (!season) return;
+  await enqueueJobs([
+    { kind: "LEADERBOARD_REFRESH", payload: { seasonId: season.id, kind: "user", id: userId } },
+    { kind: "LEADERBOARD_REFRESH", payload: { seasonId: season.id, kind: "mentor", id: userId } },
+  ]);
+}
 
 // Banning, session revocation and staff roles. Each function checks the actor's permission
 // itself, so API routes, server actions and scripts all get the same rules.
@@ -67,6 +78,7 @@ export async function banUser(
     }),
     prisma.session.deleteMany({ where: { userId: targetId } }),
   ]);
+  await refreshLeaderboardStanding(targetId);
   return { ok: true, data: { bannedAt, revokedSessions: revoked.count } };
 }
 
@@ -81,6 +93,7 @@ export async function unbanUser(
     where: { id: targetId },
     data: { bannedAt: null, banReason: null },
   });
+  await refreshLeaderboardStanding(targetId);
   return { ok: true, data: { unbanned: true } };
 }
 

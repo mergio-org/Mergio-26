@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/dal";
 import { prisma } from "@repo/db";
+import { readBoard } from "@repo/scoring/server";
 import { ScoreAdjustModal } from "@/components/score-adjust-modal";
 import Link from "next/link";
 import { Trophy } from "lucide-react";
@@ -35,25 +36,23 @@ export default async function ScoresPage({ searchParams }: Props) {
 
   const activeSeason = seasons.find((s) => s.isActive) || seasons[0];
   const currentSeasonFilter = seasonId || activeSeason?.id;
+  const currentSeason = seasons.find((s) => s.id === currentSeasonFilter);
 
-  // Aggregate user points for current selected season
-  const userTotals = await prisma.scoreEvent.groupBy({
-    by: ["userId"],
-    where: currentSeasonFilter ? { seasonId: currentSeasonFilter } : undefined,
-    _sum: { points: true },
-    orderBy: { _sum: { points: "desc" } },
-    take: 10,
-  });
-
-  const topUserIds = userTotals.map((u) => u.userId);
-  const topUsersMap = new Map(
-    (
-      await prisma.user.findMany({
-        where: { id: { in: topUserIds } },
+  const now = new Date();
+  const board = currentSeason
+    ? await readBoard(currentSeason, { family: "overall" }, 0, 50, now)
+    : null;
+  const topCandidateIds = board?.rows.map((r) => r.id) ?? [];
+  const topUsers = topCandidateIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: topCandidateIds }, bannedAt: null },
         select: { id: true, name: true, githubLogin: true },
       })
-    ).map((u) => [u.id, u])
-  );
+    : [];
+  const topUsersMap = new Map(topUsers.map((u) => [u.id, u]));
+  const topContributors = (board?.rows ?? [])
+    .filter((r) => topUsersMap.has(r.id))
+    .slice(0, 10);
 
   return (
     <div className="p-8">
@@ -209,17 +208,17 @@ export default async function ScoresPage({ searchParams }: Props) {
               </h2>
             </div>
 
-            {userTotals.length === 0 ? (
+            {topContributors.length === 0 ? (
               <p className="text-xs" style={{ color: "var(--dim)" }}>
                 No score records yet.
               </p>
             ) : (
               <ol className="space-y-3">
-                {userTotals.map((item, idx) => {
-                  const u = topUsersMap.get(item.userId);
+                {topContributors.map((item, idx) => {
+                  const u = topUsersMap.get(item.id);
                   return (
                     <li
-                      key={item.userId}
+                      key={item.id}
                       className="flex items-center justify-between border-b pb-2 text-xs"
                       style={{ borderColor: "var(--border)" }}
                     >
@@ -229,7 +228,7 @@ export default async function ScoresPage({ searchParams }: Props) {
                         </span>
                         <div>
                           <Link
-                            href={`/users/${item.userId}`}
+                            href={`/users/${item.id}`}
                             className="font-medium hover:underline"
                             style={{ color: "var(--text)" }}
                           >
@@ -243,7 +242,7 @@ export default async function ScoresPage({ searchParams }: Props) {
                         </div>
                       </div>
                       <span className="font-mono font-bold" style={{ color: "var(--ice)" }}>
-                        {item._sum.points ?? 0} pts
+                        {item.points} pts
                       </span>
                     </li>
                   );

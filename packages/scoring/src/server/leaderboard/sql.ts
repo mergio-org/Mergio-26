@@ -93,7 +93,9 @@ async function contributorRows(query: ContributorQuery): Promise<RankedRow[]> {
     WITH totals AS (
       SELECT ${eventPartition} AS partition, e."userId" AS id,
              SUM(e."points")::int AS points, MAX(e."effectiveAt") AS reached_at
-      FROM "ScoreEvent" e ${eventJoins}
+      FROM "ScoreEvent" e
+      JOIN "User" u ON u."id" = e."userId" AND u."bannedAt" IS NULL
+      ${eventJoins}
       WHERE e."seasonId" = ${query.seasonId}
         AND e."effectiveAt" >= ${since} AND e."effectiveAt" <= ${query.now}
         ${joinAll(eventFilters)}
@@ -104,7 +106,9 @@ async function contributorRows(query: ContributorQuery): Promise<RankedRow[]> {
              COUNT(*) FILTER (WHERE p."level" = 'ADVANCED')::int AS advanced,
              COUNT(*) FILTER (WHERE p."level" = 'INTERMEDIATE')::int AS intermediate,
              COUNT(*) FILTER (WHERE p."level" = 'BEGINNER')::int AS beginner
-      FROM "PullRequest" p ${prJoins}
+      FROM "PullRequest" p
+      JOIN "User" u ON u."id" = p."authorId" AND u."bannedAt" IS NULL
+      ${prJoins}
       WHERE p."seasonId" = ${query.seasonId} AND p."scoreStatus" = 'SCORED' AND p."authorId" IS NOT NULL
         AND p."mergedAt" >= ${since} AND p."mergedAt" <= ${query.now}
         ${joinAll(prFilters)}
@@ -133,6 +137,7 @@ async function mentorRows(seasonId: string, now: Date, users?: string[]): Promis
       SELECT '' AS partition, m."userId" AS id, SUM(m."points")::int AS points,
              MAX(m."createdAt") AS reached_at, 0 AS advanced, 0 AS intermediate, 0 AS beginner
       FROM "MentorPointEvent" m
+      JOIN "User" u ON u."id" = m."userId" AND u."bannedAt" IS NULL
       WHERE m."seasonId" = ${seasonId} AND m."createdAt" <= ${now}
         ${users ? Prisma.sql`AND m."userId" IN (${Prisma.join(users)})` : Prisma.empty}
       GROUP BY m."userId"
