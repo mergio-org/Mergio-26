@@ -17,6 +17,7 @@ import {
   nextBadge,
   planLedger,
   reasonText,
+  reasonTitle,
   resolveRules,
   type AuthorFacts,
   type Evaluation,
@@ -485,5 +486,31 @@ describe("mentor points", () => {
     const ledger = apply([], base);
     const awarded = new Set(ledger.map((entry) => `${entry.ruleKey}|${entry.userId}`));
     assert.equal(apply(ledger, { ...base, staff: new Set(), awarded }).length, ledger.length);
+  });
+});
+
+describe("reason codes", () => {
+  test("every reason code has a non-empty title and text", () => {
+    for (const code of REASON_CODES) {
+      const title = reasonTitle(code);
+      const text = reasonText(code, rules);
+      assert.equal(typeof title, "string", `${code} title should be a string`);
+      assert.ok(title.trim().length > 0, `${code} should have a non-empty title`);
+      assert.equal(typeof text, "string", `${code} text should be a string`);
+      assert.ok(text.trim().length > 0, `${code} should have a non-empty text`);
+    }
+  });
+
+  test("reasonText uses the season's custom label names", () => {
+    const customRules = resolveRules({
+      labels: {
+        program: "season-2027",
+        invalid: "rejected-pr",
+        spam: "junk-pr",
+      },
+    });
+    assert.ok(reasonText("NO_PROGRAM_LABEL", customRules).includes("season-2027"));
+    assert.ok(reasonText("INVALID_LABEL", customRules).includes("rejected-pr"));
+    assert.ok(reasonText("SPAM_LABEL", customRules).includes("junk-pr"));
   });
 });
