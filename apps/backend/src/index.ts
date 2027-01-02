@@ -1,6 +1,7 @@
 import { prisma } from "@repo/db";
 import { app } from "./app";
 import { env } from "./env";
+import { closeServer, createShutdownHandler } from "./shutdown";
 import { startWorker } from "./worker";
 
 const server = app.listen(env.port, () => {
@@ -9,12 +10,11 @@ const server = app.listen(env.port, () => {
 
 const stopWorker = env.runWorker ? startWorker() : null;
 
-async function shutdown() {
-  server.close();
-  await stopWorker?.();
+const shutdown = createShutdownHandler(async () => {
+  // Drain HTTP requests and worker loops before disconnecting Prisma so neither loses the DB.
+  await Promise.all([closeServer(server), stopWorker?.()]);
   await prisma.$disconnect();
-  process.exit(0);
-}
+});
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => void shutdown());
+process.on("SIGTERM", () => void shutdown());
