@@ -74,15 +74,6 @@ async function reviewRegistrationDecision(
         ? "registration.mentor_approved"
         : "registration.maintainer_approved";
 
-  // Find assigned projects before transaction when revoking a mentor.
-  let affectedProjects: { projectId: string }[] = [];
-  if (!approved && registration.role === "MENTOR") {
-    affectedProjects = await prisma.projectMentor.findMany({
-      where: { userId: registration.userId },
-      select: { projectId: true },
-    });
-  }
-
   const outcome = await prisma.$transaction(async (tx) => {
     // Optimistic lock prevents duplicate notifications/emails when two admins race.
     const { count } = await tx.registration.updateMany({
@@ -103,13 +94,6 @@ async function reviewRegistrationDecision(
         select: { status: true },
       });
       return { conflicted: true as const, currentStatus: latest?.status ?? null };
-    }
-
-    if (!approved && registration.role === "MENTOR" && affectedProjects.length > 0) {
-      await tx.projectMentor.updateMany({
-        where: { userId: registration.userId },
-        data: { userId: null },
-      });
     }
 
     const rendered = await renderTemplateEmail(tx, templateKey, {
@@ -164,12 +148,10 @@ async function reviewRegistrationDecision(
   deliverAfterResponse([outcome.emailId]);
 
   if (registration.role === "MENTOR") {
-    const mentorProjects = approved
-      ? await prisma.projectMentor.findMany({
-          where: { userId: registration.userId },
-          select: { projectId: true },
-        })
-      : affectedProjects;
+    const mentorProjects = await prisma.projectMentor.findMany({
+      where: { userId: registration.userId },
+      select: { projectId: true },
+    });
 
     await enqueueJobs([
       { kind: "USER_RESCORE", payload: { userId: registration.userId } },
